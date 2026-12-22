@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#15131b" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>咋弹？ 把吉他谱弹给你看</title>
+  <meta name="description" content="导入一份吉他谱，屏幕上的两只手一个音一个音弹给你看：按哪根弦、第几品、用哪根手指。免费，打开网页就能用。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="咋弹 TabHands" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="咋弹？ 把吉他谱弹给你看" />
+  <meta property="og:description" content="导入一份吉他谱，两只手一个音一个音弹给你看：哪根弦、第几品、用哪根手指。" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script>
+    // 第一次来：界面先不亮，等琴到了直接开场，不会闪一下
+    try { if (!localStorage.getItem('guideDone')) document.documentElement.classList.add('curtain'); } catch (e) {}
+    // 主程序没下载下来（断网、被拦截）时给一句话，而不是一直转
+    window.addEventListener('error', function (e) {
+      if (!e.target || e.target.tagName !== 'SCRIPT') return;
+      document.documentElement.classList.remove('curtain');
+      var t = document.getElementById('loadText'), b = document.getElementById('loadRetry');
+      if (t) t.textContent = '页面没下载完整，检查一下网络';
+      if (b) b.hidden = false;
+    }, true);
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13a.6.6 0 0 1-.92.5L8.5 12.5a.6.6 0 0 1 0-1L17.08 5a.6.6 0 0 1 .92.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13a.6.6 0 0 0 .92.5l8.58-6.5a.6.6 0 0 0 0-1L6.92 5A.6.6 0 0 0 6 5.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8.5 12V5.8a1.4 1.4 0 0 1 2.8 0V11m0-6.6a1.4 1.4 0 0 1 2.8 0V11m0-5a1.4 1.4 0 0 1 2.8 0v6.5m0-3.8a1.4 1.4 0 0 1 2.8 0v5.3a6.8 6.8 0 0 1-6.8 6.8h-.6a6.4 6.4 0 0 1-5-2.4L4.6 14.7a1.5 1.5 0 0 1 2.3-1.9L8.5 14.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19m0 0-3-3m3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5m0 0 3 3m-3-3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-metro" viewBox="0 0 24 24"><path d="M9.2 3.5h5.6L19 20.5H5L9.2 3.5ZM7 15.5h10M12 15.5l5-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Zm11.5-.5a4.5 4.5 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-1 .8-1.7 1.9-1.7h2.1a3.7 3.7 0 0 0 3.7-3.7C20.5 6.6 16.7 3.5 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.8" cy="11" r="1.3" fill="currentColor"/><circle cx="10.5" cy="7.4" r="1.3" fill="currentColor"/><circle cx="15" cy="7.6" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.2h8.4L17 7M10.3 10.5l.3 5.5M13.7 10.5l-.3 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true"><i class="spot"></i></div>
+
+  <header class="topbar">
+    <a class="brand" href="./" title="咋弹？——把吉他谱弹给你看" aria-label="咋弹？">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="lg-c"><path d="M32 61C24 54 9 37 8.5 22 8 10 19 4 32 4S56 10 55.5 22C55 37 40 54 32 61Z"/></clipPath><mask id="lg-m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path d="M32 61C24 54 9 37 8.5 22 8 10 19 4 32 4S56 10 55.5 22C55 37 40 54 32 61Z" fill="#fff"/><g clip-path="url(#lg-c)" fill="#000"><path d="M22.5 20C22.5 13.5 27 10.5 32 10.5S41.5 13.5 41.5 19.5C41.5 24 38.5 26 35.5 28 33 29.7 32 31.5 32 34V64" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="22.6" y="29.9" width="4.6" height="3.2" rx="1.6"/><rect x="26.8" y="30.95" width="2.4" height="1.1"/><rect x="22.6" y="34.4" width="4.6" height="3.2" rx="1.6"/><rect x="26.8" y="35.45" width="2.4" height="1.1"/><rect x="22.6" y="38.9" width="4.6" height="3.2" rx="1.6"/><rect x="26.8" y="39.95" width="2.4" height="1.1"/></g><g fill="#fff"><rect x="28.4" y="42.3" width="7.2" height="1.4"/><rect x="28.4" y="48.05" width="7.2" height="0.9"/><rect x="28.4" y="53.55" width="7.2" height="0.9"/><rect x="28.4" y="59.05" width="7.2" height="0.9"/></g></mask></defs><rect width="64" height="64" fill="currentColor" mask="url(#lg-m)"/><circle cx="32" cy="51.25" r="1.7" fill="#ff6a3d"/></svg>
+      <svg class="brand-name" viewBox="0 -859 1935 954" aria-hidden="true"><path d="M437 -663H734L804 -755Q804 -755 817 -745Q830 -735 850 -719Q869 -703 890 -685Q912 -667 930 -651Q926 -635 901 -635H437ZM611 -222H735L802 -312Q802 -312 814 -302Q827 -292 846 -276Q865 -261 886 -243Q907 -225 924 -210Q920 -194 896 -194H611ZM604 -452H728L795 -542Q795 -542 808 -532Q820 -522 839 -506Q858 -491 879 -473Q900 -455 917 -440Q913 -424 889 -424H604ZM535 -646H681V58Q680 64 649 80Q618 95 562 95H535ZM439 -856 630 -805Q627 -795 617 -789Q607 -783 590 -783Q543 -657 476 -564Q410 -472 324 -410L313 -417Q341 -472 366 -544Q391 -616 410 -696Q429 -776 439 -856ZM0 -700V-755L135 -700H246V-672H132V-114Q132 -107 116 -96Q101 -85 76 -76Q50 -68 21 -68H0ZM198 -700H188L249 -767L372 -672Q367 -666 357 -660Q347 -654 332 -650V-159Q331 -155 312 -146Q294 -138 268 -131Q243 -124 220 -124H198ZM84 -254H249V-226H84Z M1819 -247Q1819 -247 1831 -237Q1843 -227 1861 -212Q1879 -196 1899 -178Q1919 -160 1935 -145Q1931 -129 1907 -129H1348L1340 -157H1754ZM1697 61Q1697 66 1670 80Q1643 93 1595 93H1572V-643H1697ZM1783 -303V-275H1456V-303ZM1783 -479V-451H1456V-479ZM1388 -693 1522 -643H1752L1812 -711L1924 -625Q1919 -618 1910 -614Q1902 -609 1885 -606V-273Q1885 -269 1856 -257Q1828 -245 1779 -245H1756V-615H1511V-251Q1511 -245 1484 -234Q1457 -222 1410 -222H1388V-643ZM1905 -796Q1901 -787 1891 -782Q1881 -777 1864 -778Q1824 -734 1777 -694Q1730 -654 1686 -626L1674 -633Q1690 -674 1708 -736Q1727 -799 1742 -859ZM1428 -848Q1500 -839 1541 -817Q1582 -795 1598 -768Q1614 -742 1610 -717Q1607 -692 1590 -676Q1572 -659 1546 -658Q1521 -656 1492 -677Q1488 -707 1477 -737Q1466 -767 1451 -794Q1436 -822 1420 -843ZM1181 -541H1144L1157 -548Q1156 -521 1154 -478Q1151 -434 1147 -390Q1143 -346 1139 -315H1147L1108 -267L1000 -326Q1010 -337 1026 -347Q1041 -357 1055 -361L1027 -324Q1031 -348 1034 -384Q1038 -420 1040 -460Q1043 -501 1044 -538Q1046 -576 1046 -603ZM1297 -342V-314H1084L1089 -342ZM1210 -342 1275 -404 1385 -311Q1374 -297 1344 -293Q1339 -185 1329 -114Q1319 -44 1302 -3Q1285 38 1259 58Q1234 77 1203 86Q1172 94 1128 94Q1128 67 1124 46Q1121 24 1110 11Q1098 -3 1076 -13Q1054 -23 1024 -30L1025 -42Q1043 -41 1066 -40Q1089 -38 1110 -37Q1130 -36 1140 -36Q1160 -36 1172 -45Q1190 -60 1202 -134Q1214 -208 1221 -342ZM1203 -756 1260 -820 1383 -728Q1378 -721 1367 -714Q1356 -708 1339 -705V-492Q1339 -489 1321 -482Q1303 -476 1279 -470Q1255 -465 1235 -465H1214V-756ZM1289 -541V-513H1105V-541ZM1298 -756V-728H1018L1009 -756Z" fill="currentColor"/></svg>
+    </a>
+
+    <div class="song-picker">
+      <div class="song-line">
+        <select id="songSelect" class="song-select" aria-label="选择曲目"></select>
+        <button id="delTab" class="mini-btn" type="button" title="从这台设备上删掉这份谱" aria-label="删除这份谱" hidden><svg><use href="#i-trash" /></svg></button>
+      </div>
+      <div class="song-line2">
+        <select id="trackSelect" class="quiet-select" aria-label="选择音轨" hidden></select>
+        <span id="songSub" class="song-sub"></span>
+      </div>
+    </div>
+
+    <div class="setup glass" role="group" aria-label="吉他设置">
+      <label class="field">
+        <span>调弦</span>
+        <select id="tuningSelect" title="“按曲目”= 用谱子里写的调弦"></select>
+      </label>
+      <label class="field">
+        <span>变调夹</span>
+        <select id="capoSelect" title="“按曲目”= 用谱子里写的变调夹位置"></select>
+      </label>
+      <label class="field">
+        <span>右手</span>
+        <select id="rhMode" title="右手用拨片还是手指弹">
+          <option value="auto">按曲目</option>
+          <option value="pick">拨片</option>
+          <option value="finger">指弹</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="top-actions">
+      <button id="pasteBtn" class="btn btn-quiet" type="button" title="粘贴纯文本六线谱，也可以在页面上直接 Ctrl+V">粘贴六线谱</button>
+      <label class="btn btn-line" for="fileInput" tabindex="0" title="Guitar Pro (.gp/.gp3/.gp4/.gp5/.gpx)、MusicXML (.xml/.musicxml/.mxl)、纯文本六线谱 (.txt/.tab)">导入吉他谱</label>
+      <input id="fileInput" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.xml,.musicxml,.mxl,.capx,.txt,.tab,.text" hidden />
+      <button id="aboutBtn" class="btn btn-quiet" type="button" title="用法、快捷键和版权说明">关于</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" id="stage">
+      <div class="stage-bar">
+        <div class="views" role="group" aria-label="视角">
+          <button data-view="player" class="active" title="快捷键 1">演奏者</button>
+          <button data-view="teacher" title="快捷键 2">对面</button>
+          <button data-view="neck" title="快捷键 3">左手</button>
+          <button data-view="body" title="快捷键 4">右手</button>
+          <button data-view="angled" title="快捷键 5">斜侧</button>
+        </div>
+        <button id="handsBtn" class="hands-btn active" title="切换：实体手 / 透明手 / 隐藏（快捷键 H）">
+          <svg><use href="#i-hand" /></svg><span>实体手</span>
+        </button>
+        <div class="look-wrap">
+          <button id="lookBtn" class="hands-btn" type="button" aria-expanded="false" aria-controls="lookPop" title="换琴型、外观和变调夹造型">
+            <svg><use href="#i-look" /></svg><span>外观</span>
+          </button>
+          <div id="lookPop" class="look-pop glass" hidden>
+            <div class="look-row"><span>琴型</span><div id="shapeChips" class="chips chips-4" role="radiogroup" aria-label="琴型"></div></div>
+            <div class="look-row"><span>外观</span><div id="themeChips" class="chips" role="radiogroup" aria-label="琴身涂装"></div></div>
+            <div class="look-row"><span>变调夹</span><div id="capoChips" class="chips" role="radiogroup" aria-label="变调夹造型"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="stage-hint">拖动旋转，滚轮缩放，右键平移</div>
+      <div class="loader" id="loader" role="status">
+        <div class="load-string" id="loadString"></div>
+        <p><span id="loadText">正在把琴拿出来</span><b id="loadPct"></b></p>
+        <button type="button" class="btn btn-line" id="loadRetry" onclick="location.reload()" hidden>重新打开</button>
+        <noscript><p>这个网站要开启 JavaScript 才能用。</p></noscript>
+      </div>
+      <div class="no3d" id="no3d" hidden>
+        <h2>这台设备打不开三维画面</h2>
+        <p>浏览器没有开启 WebGL，或者版本太旧。换新版的 Chrome、Edge 或 Safari 再试。下面的六线谱、声音和指法提示照常能用。</p>
+      </div>
+      <div class="stage-strip" id="stageStrip" role="status" hidden></div>
+      <div class="drop-hint" id="dropHint"><span>松手，我来弹这份谱</span></div>
+    </section>
+
+    <aside class="bubbles" id="bubbles">
+      <button type="button" class="orb" id="orb" aria-expanded="false" aria-controls="panelDetails" title="展开详细信息（快捷键 I）">
+        <span class="orb-main" id="orbMain">准备</span>
+        <span class="orb-sub" id="orbSub"></span>
+        <span class="orb-more">详细</span>
+      </button>
+
+      <div class="details" id="panelDetails" aria-live="polite">
+      <button type="button" class="collapse-btn" id="collapseBtn" title="收起成一个气泡（快捷键 I）">收起</button>
+      <section class="bubble glass chord-bubble" id="chordBubble">
+        <div class="hero-text">
+          <div id="chordName" class="chord-name">—</div>
+          <div id="posName" class="pos-name"></div>
+        </div>
+        <div id="chordBox" class="chord-box" aria-hidden="true"></div>
+      </section>
+
+      <section class="bubble glass">
+        <h3>左手按 <button type="button" class="rec-tag" data-rec="lh">推荐指法</button></h3>
+        <ul id="lhList" class="action-list"></ul>
+      </section>
+
+      <section class="bubble glass">
+        <h3>右手弹 <button type="button" class="rec-tag" data-rec="rh">推荐指法</button></h3>
+        <ul id="rhList" class="action-list rh"></ul>
+      </section>
+
+      <section class="bubble glass think">
+        <h3>接下来</h3>
+        <div id="nextText" class="next-text">—</div>
+      </section>
+
+      <details class="legend bubble glass">
+        <summary>图例</summary>
+        <div class="legend-body">
+          <p class="legend-row">
+            <span class="dot" style="--c:#4f9dff">1</span>食指
+            <span class="dot" style="--c:#3fd18b">2</span>中指
+            <span class="dot" style="--c:#ffb020">3</span>无名指
+            <span class="dot" style="--c:#ff5a6e">4</span>小指
+          </p>
+          <p class="legend-row">
+            <span class="dot pima" style="--c:#c58bff">p</span>拇指
+            <span class="dot pima" style="--c:#4f9dff">i</span>食指
+            <span class="dot pima" style="--c:#3fd18b">m</span>中指
+            <span class="dot pima" style="--c:#ffb020">a</span>无名指
+          </p>
+          <p class="legend-note">○ 空弦，× 不弹，琴上的空心圈是下一个指位。<br />↓ 下扫或下拨（6 弦往 1 弦方向），↑ 上扫或上拨。<br />手指安排是按谱子自动推算的推荐指法，不是唯一答案。</p>
+        </div>
+      </details>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="transport glass">
+      <div class="t-group keys">
+        <button id="stopBtn" class="icon-btn" title="回到开头" aria-label="回到开头"><svg><use href="#i-restart" /></svg></button>
+        <button id="prevBtn" class="icon-btn" title="上一个音（←）" aria-label="上一个音"><svg><use href="#i-prev" /></svg></button>
+        <button id="playBtn" class="play-btn" title="播放 / 暂停（空格）" aria-label="播放"><svg><use href="#i-play" /></svg></button>
+        <button id="nextBtn" class="icon-btn" title="下一个音（→）" aria-label="下一个音"><svg><use href="#i-next" /></svg></button>
+      </div>
+
+      <div class="t-group readout">
+        <span id="barReadout" class="bar-readout">1 / 1 小节</span>
+        <span id="bpmReadout" class="bpm-readout"></span>
+      </div>
+
+      <div class="t-group">
+        <label for="speed" class="t-label">速度</label>
+        <input id="speed" type="range" min="25" max="150" step="5" value="100" />
+        <span id="speedVal" class="val">100%</span>
+      </div>
+
+      <div class="t-group">
+        <label class="chip" title="循环练习几个小节（快捷键 L）">
+          <input type="checkbox" id="loopOn" />
+          <svg><use href="#i-loop" /></svg>循环
+        </label>
+        <span class="loop-range">
+          <input id="loopFrom" type="number" min="1" value="1" class="num" aria-label="循环起始小节" />
+          <span>–</span>
+          <input id="loopTo" type="number" min="1" value="2" class="num" aria-label="循环结束小节" />
+          <span>小节</span>
+        </span>
+        <label class="chip" title="播放时打拍子">
+          <input type="checkbox" id="metroOn" />
+          <svg><use href="#i-metro" /></svg>节拍器
+        </label>
+      </div>
+
+      <div class="t-group push">
+        <label class="vol" title="音量">
+          <svg aria-hidden="true"><use href="#i-volume" /></svg>
+          <input id="volume" type="range" min="0" max="100" value="80" aria-label="音量" />
+        </label>
+      </div>
+    </div>
+    <div class="tab-wrap">
+      <canvas id="tabCanvas"></canvas>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <dialog id="pasteDialog" class="paste-dialog">
+    <form method="dialog">
+      <h2>粘贴六线谱</h2>
+      <p>每组 6 行，最上面一行是 1 弦（高音 e）。用 <code>|</code> 分小节，节奏按字符间距推算；谱里写了 Capo、BPM 会自动识别。</p>
+      <label class="paste-name"><span>曲名</span><input id="pasteName" type="text" maxlength="60" autocomplete="off" placeholder="不填就自动取" /></label>
+      <textarea id="pasteText" aria-label="六线谱" spellcheck="false" placeholder="e|-----0-----0-----|&#10;B|---1---1-----1---|&#10;G|-2-------2-----2-|&#10;D|------------------|&#10;A|3-----------------|&#10;E|------------------|"></textarea>
+      <div class="paste-actions">
+        <button value="cancel" class="btn btn-quiet">取消</button>
+        <button id="pasteOk" value="ok" class="btn btn-primary">弹给我看</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="aboutDialog" class="about-dialog" aria-labelledby="aboutTitle">
+    <form method="dialog"><button class="about-close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></form>
+    <h2 id="aboutTitle">关于咋弹</h2>
+    <p class="about-lead">给看不懂谱、或者看懂了也不知道手怎么放的人。选一首曲子，或者换成你自己的谱，两只手弹给你看。</p>
+    <button type="button" class="btn btn-line" id="replayGuide">重新看一遍引导</button>
+
+    <h3>快捷键</h3>
+    <dl class="keys-list">
+      <div><dt><kbd>空格</kbd></dt><dd>播放、暂停</dd></div>
+      <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>一个音一个音地走</dd></div>
+      <div><dt><kbd>1</kbd>到<kbd>5</kbd></dt><dd>切换视角</dd></div>
+      <div><dt><kbd>L</kbd></dt><dd>循环练几个小节</dd></div>
+      <div><dt><kbd>H</kbd></dt><dd>换手的样子</dd></div>
+      <div><dt><kbd>I</kbd></dt><dd>展开详细指法</dd></div>
+    </dl>
+
+    <h3>你导入的谱</h3>
+    <p>谱只在你的浏览器里读取和保存，不会上传，我们也看不到。清除浏览器数据会一起清掉，重要的谱请自己留一份原文件。</p>
+    <p>很多乐谱受版权保护。请只导入你有权使用的谱，仅供自己练习。</p>
+
+    <h3>内容和指法</h3>
+    <p>内置曲目是传统民歌、已进入公有领域的作品和自编练习，编配由本站完成。指法由程序推算，是一种推荐按法，不是唯一答案。</p>
+
+    <h3>用到的开源作品</h3>
+    <ul class="credits">
+      <li><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a><span>3D 画面，MIT</span></li>
+      <li><a href="https://alphatab.net" target="_blank" rel="noopener">alphaTab</a><span>读取 Guitar Pro 和 MusicXML，MPL 2.0</span></li>
+      <li><a href="https://github.com/immersive-web/webxr-input-profiles" target="_blank" rel="noopener">WebXR Input Profiles</a><span>写实手模型，MIT</span></li>
+      <li><a href="https://github.com/notofonts/noto-cjk" target="_blank" rel="noopener">思源宋体</a><span>标题字体，OFL 1.1</span></li>
+      <li><a href="https://github.com/jpt/barlow" target="_blank" rel="noopener">Barlow</a><span>数字字体，OFL 1.1</span></li>
+    </ul>
+    <p class="about-foot">© 2026 咋弹 TabHands　<a href="./licenses.txt" target="_blank" rel="noopener">许可证全文</a></p>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

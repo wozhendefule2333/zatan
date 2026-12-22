@@ -1,0 +1,1 @@
+﻿generic-hand left.glb / right.glb from @webxr-input-profiles/assets 1.0.20 (https://github.com/immersive-web/webxr-input-profiles), MIT License. Copyright (c) the W3C Immersive Web Community Group contributors.

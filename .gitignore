@@ -1,0 +1,17 @@
+node_modules/
+dist/
+
+# 个人收藏的谱，有版权，只在本机用，绝不上传
+my-tabs/
+*.gp
+*.gp3
+*.gp4
+*.gp5
+*.gpx
+*.gtp
+
+# 本机工具配置
+.claude/
+__pycache__/
+*.log
+.env*

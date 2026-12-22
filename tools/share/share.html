@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- 分享预览图（1200×630）的版面，用真实的 3D 场景渲染。截图命令见 tools/share/make.ps1 -->
+<html lang="zh-CN"><head><meta charset="UTF-8" />
+<style>
+  @font-face { font-family: 'Zatan Serif'; src: url('/src/fonts/zatan-serif.woff2'); font-weight: 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; color: #f3eee6;
+    background: radial-gradient(48% 70% at 46% 20%, rgba(241, 220, 178, 0.17), transparent 75%), #15131b; }
+  #stage { position: absolute; left: 0; right: 0; top: -6px; height: 470px; }
+  #stage canvas { display: block; }
+  .line { position: absolute; left: 0; right: 0; top: 462px; height: 2px; background: rgba(243, 238, 230, 0.5); }
+  .pick { position: absolute; left: 56px; top: 433px; width: 26px; fill: #ff6a3d; }
+  h1 { position: absolute; left: 56px; bottom: 42px; margin: 0; font: 900 80px/1 'Zatan Serif'; letter-spacing: 0.01em; }
+</style></head>
+<body>
+  <div id="stage"></div>
+  <div class="line"></div>
+  <svg class="pick" viewBox="8 4 48 58"><path d="M32 61C24 54 9 37 8.5 22 8 10 19 4 32 4S56 10 55.5 22C55 37 40 54 32 61Z"/></svg>
+  <h1>把吉他谱弹给你看</h1>
+  <svg id="mark" viewBox="0 0 64 64" style="position:absolute;right:52px;bottom:36px;width:92px"></svg>
+  <script type="module">
+    import { GuitarScene } from '/src/guitar3d.js';
+    import { BUILTIN_SONGS } from '/src/songs.js';
+    import { analyze } from '/src/theory.js';
+    const fav = await (await fetch('/favicon.svg')).text();
+    // 只要图标里的拨片，不要圆角底
+    document.getElementById('mark').innerHTML = fav.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/^\s*<rect width="64" height="64" rx="14"[^>]*\/>/, '');
+    const s = new GuitarScene(document.getElementById('stage'));
+    s.setGuitarTheme('wood');
+    const song = BUILTIN_SONGS.find((x) => x.id === 'arp');
+    analyze(song, { rhMode: 'auto', tuning: null, capo: null });
+    s.setTuningCapo(song.tuningUsed, song.capoUsed, song.deviant);
+    s.hands.setMode('solid');
+    await s.setGuitarShape('acoustic');
+    s.setView('player', true);
+    // 比网站里的机位再远一点、往琴身挪一点，整把琴都进画面
+    const c = s.camera, tg = s.controls.target;
+    c.position.sub(tg).multiplyScalar(1.18).add(tg);
+    c.position.x += 8; tg.x += 8;
+    c.position.y += +(new URLSearchParams(location.search).get('y') || 8); // 高光往琴边挪，面板不过曝
+    const ev = song.events[2];
+    (function loop() { s.showLeftHand(ev, null); if (s.band) s.band.visible = false; if (s.bandLabel) s.bandLabel.visible = false; s.render(); requestAnimationFrame(loop); })();
+    // 等画面稳定
+    await new Promise((r) => setTimeout(r, 2500));
+    // 把画布定格成普通图片，无头截图有时拿不到 WebGL 的内容
+    s.render();
+    const cv = document.querySelector('#stage canvas'), im = new Image();
+    im.src = cv.toDataURL(); im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+    await im.decode(); cv.after(im);
+    console.log('SHARE ready', cv.width, cv.height, im.src.length);
+  </script>
+</body></html>
